@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111311">
+  <title>Lyrious — Local companion</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="wordmark" href="/" aria-label="Lyrious home">lyrious<span>.</span></a>
+      <div class="connection"><span class="connection-dot" id="connection-dot"></span><span id="connection-label">Checking local model</span></div>
+    </header>
+
+    <main class="workspace">
+      <section class="conversation" aria-label="Conversation">
+        <div class="conversation-head">
+          <div>
+            <p class="eyebrow">LOCAL COMPANION / PREVIEW</p>
+            <h1>Talk to Lyrious</h1>
+          </div>
+          <button class="text-button" id="clear-chat" type="button">Clear chat</button>
+        </div>
+        <div class="messages" id="messages" aria-live="polite" aria-relevant="additions">
+          <div class="welcome" id="welcome">
+            <p class="welcome-mark">L<span>.</span></p>
+            <h2>A place to start.</h2>
+            <p>I'm running locally through Ollama. I only know what you tell me here and what you explicitly save.</p>
+            <p class="welcome-hint">Try asking a question, or type <code>remember: ...</code> to save something for later.</p>
+          </div>
+        </div>
+        <form class="composer" id="chat-form">
+          <label class="sr-only" for="message-input">Message Lyrious</label>
+          <textarea id="message-input" rows="1" maxlength="8000" placeholder="Write a message…" required></textarea>
+          <button class="send-button" id="send-button" type="submit" aria-label="Send message">Send <span aria-hidden="true">↗</span></button>
+        </form>
+        <p class="footnote">Local prototype · Messages stay in your local database</p>
+      </section>
+
+      <aside class="side-panel">
+        <section class="panel-section">
+          <div class="panel-heading"><h2>System</h2><span class="section-index">01</span></div>
+          <dl class="system-list">
+            <div><dt>Model</dt><dd id="model-name">—</dd></div>
+            <div><dt>Inference</dt><dd>Ollama / local</dd></div>
+            <div><dt>Storage</dt><dd>SQLite</dd></div>
+          </dl>
+        </section>
+        <section class="panel-section memories-section">
+          <div class="panel-heading"><h2>Memories</h2><span class="section-index" id="memory-count">0</span></div>
+          <p class="panel-copy">Only information you choose to save appears here.</p>
+          <form id="memory-form" class="memory-form">
+            <label class="sr-only" for="memory-input">New memory</label>
+            <input id="memory-input" maxlength="1000" placeholder="Add a memory…" required>
+            <button type="submit" aria-label="Save memory">+</button>
+          </form>
+          <ul class="memory-list" id="memory-list"></ul>
+          <p class="empty-memories" id="empty-memories">Nothing saved yet.</p>
+        </section>
+        <p class="privacy-note">No cloud fallback. No background listening. No camera access.</p>
+      </aside>
+    </main>
+  </div>
+  <script src="/app.js" defer></script>
+</body>
+</html>
