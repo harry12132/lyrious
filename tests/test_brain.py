@@ -41,10 +41,9 @@ class OllamaBrainTests(unittest.TestCase):
         payload = json.loads(mocked_urlopen.call_args.args[0].data)
         self.assertTrue(payload["stream"])
         self.assertFalse(payload["think"])
-        self.assertNotIn("/no_think", payload["messages"][-1]["content"])
+        self.assertEqual(payload["messages"][-1]["content"], "Say hello")
         self.assertEqual(payload["options"]["num_predict"], 192)
         self.assertEqual(payload["options"]["num_ctx"], 4096)
-        self.assertTrue(payload["messages"][-1]["content"].endswith("/no_think"))
 
     @patch("lyrious.brain.urlopen")
     def test_reasoning_mode_is_explicit(self, mocked_urlopen):
