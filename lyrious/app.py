@@ -38,7 +38,26 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("Expected a JSON object.")
         return data
 
+    def is_local_request(self):
+        host = urlparse(f"http://{self.headers.get('Host', '')}")
+        allowed = {"127.0.0.1", "localhost", "::1"}
+        if host.hostname not in allowed or host.port != config.PORT:
+            return False
+        origin = self.headers.get("Origin")
+        if origin:
+            parsed_origin = urlparse(origin)
+            if (
+                parsed_origin.scheme != "http"
+                or parsed_origin.hostname not in allowed
+                or parsed_origin.port != config.PORT
+            ):
+                return False
+        return True
+
     def do_GET(self):
+        if not self.is_local_request():
+            self.send_json(403, {"error": "Local requests only."})
+            return
         path = urlparse(self.path).path
         if path == "/api/status":
             reachable, model_available = brain.status()
@@ -59,6 +78,9 @@ class Handler(BaseHTTPRequestHandler):
         self.serve_static(path)
 
     def do_POST(self):
+        if not self.is_local_request():
+            self.send_json(403, {"error": "Local requests only."})
+            return
         path = urlparse(self.path).path
         try:
             data = self.read_json()
@@ -117,6 +139,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(404, {"error": "Not found."})
 
     def do_DELETE(self):
+        if not self.is_local_request():
+            self.send_json(403, {"error": "Local requests only."})
+            return
         path = urlparse(self.path).path
         if path.startswith("/api/memories/"):
             try:
