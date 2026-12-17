@@ -92,3 +92,11 @@ code { color: var(--accent); font-size: .95em; }
 @media (prefers-reduced-motion: no-preference) {
   .send-button, .memory-form button { transition: background-color .15s ease, opacity .15s ease; }
 }
+
+.reasoning-toggle { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; color: var(--muted); font-size: 11px; white-space: nowrap; cursor: pointer; }
+.reasoning-toggle input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+@media (max-width: 560px) {
+  .composer { flex-wrap: wrap; }
+  .composer textarea { flex-basis: 100%; }
+  .reasoning-toggle { flex: 1; }
+}
