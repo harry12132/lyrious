@@ -3,6 +3,7 @@ const welcomeEl = document.querySelector("#welcome");
 const chatForm = document.querySelector("#chat-form");
 const messageInput = document.querySelector("#message-input");
 const sendButton = document.querySelector("#send-button");
+const reasoningToggle = document.querySelector("#reasoning-toggle");
 const memoryList = document.querySelector("#memory-list");
 const emptyMemories = document.querySelector("#empty-memories");
 
@@ -19,6 +20,7 @@ function addMessage(role, content, isError = false) {
   row.append(label, body);
   messagesEl.append(row);
   row.scrollIntoView({ block: "nearest", behavior: "auto" });
+  return body;
 }
 
 async function request(url, options = {}) {
@@ -99,12 +101,50 @@ chatForm.addEventListener("submit", async event => {
   sendButton.disabled = true;
   sendButton.textContent = "Thinking…";
   try {
-    const data = await request("/api/chat", {
+    const response = await fetch("/api/chat", {
       method: "POST",
-      body: JSON.stringify({ message }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message, reasoning: reasoningToggle.checked }),
     });
-    addMessage("assistant", data.reply);
-    if (data.saved_memory_id) await loadMemories();
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || `Request failed (${response.status})`);
+    }
+
+    const contentType = response.headers.get("Content-Type") || "";
+    if (contentType.includes("application/x-ndjson")) {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let pending = "";
+      let assistantBody = null;
+      while (true) {
+        const { value, done } = await reader.read();
+        pending += decoder.decode(value || new Uint8Array(), { stream: !done });
+        const lines = pending.split("\n");
+        pending = lines.pop();
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const event = JSON.parse(line);
+          if (event.error) throw new Error(event.error);
+          if (event.token) {
+            if (!assistantBody) assistantBody = addMessage("assistant", "");
+            assistantBody.textContent += event.token;
+            assistantBody.parentElement.scrollIntoView({ block: "nearest", behavior: "auto" });
+          }
+          if (event.done) break;
+        }
+        if (done) break;
+      }
+      if (pending.trim()) {
+        const event = JSON.parse(pending);
+        if (event.error) throw new Error(event.error);
+      }
+      if (!assistantBody) throw new Error("Lyrious received an empty response.");
+    } else {
+      const data = await response.json();
+      addMessage("assistant", data.reply);
+      if (data.saved_memory_id) await loadMemories();
+    }
   } catch (error) {
     addMessage("error", error.message, true);
   } finally {
