@@ -1,6 +1,7 @@
 import json
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.parse import urlsplit, urlunsplit
 
 
 SYSTEM_PROMPT = """You are Lyrious, a grounded, thoughtful local AI companion.
@@ -22,6 +23,19 @@ class OllamaBrain:
         self.endpoint = endpoint
         self.model = model
         self.timeout = timeout
+
+    def status(self) -> tuple[bool, bool]:
+        parts = urlsplit(self.endpoint)
+        base_path = parts.path.rsplit("/", 1)[0]
+        tags_url = urlunsplit((parts.scheme, parts.netloc, base_path + "/tags", "", ""))
+        request = Request(tags_url, headers={"Accept": "application/json"})
+        try:
+            with urlopen(request, timeout=2) as response:
+                data = json.loads(response.read().decode("utf-8"))
+            names = {item.get("name") for item in data.get("models", [])}
+            return True, self.model in names
+        except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError, UnicodeDecodeError):
+            return False, False
 
     def reply(self, messages: list[dict], memories: list[dict]) -> str:
         memory_text = "\n".join(f"- {item['content']}" for item in memories)
