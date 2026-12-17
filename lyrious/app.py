@@ -28,6 +28,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_stream_event(self, payload: dict):
+        self.wfile.write((json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8"))
+        self.wfile.flush()
+
     def read_json(self):
         length = int(self.headers.get("Content-Length", "0"))
         if length <= 0 or length > config.MAX_REQUEST_BYTES:
@@ -90,8 +94,12 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/chat":
             content = data.get("message")
+            reasoning = data.get("reasoning", False)
             if not isinstance(content, str) or not content.strip():
                 self.send_json(400, {"error": "Enter a message first."})
+                return
+            if not isinstance(reasoning, bool):
+                self.send_json(400, {"error": "Reasoning must be true or false."})
                 return
             content = content.strip()
             if len(content) > config.MAX_MESSAGE_CHARS:
@@ -110,13 +118,25 @@ class Handler(BaseHTTPRequestHandler):
                 return
 
             store.add_message("user", content)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Accel-Buffering", "no")
+            self.end_headers()
+            answer_parts = []
             try:
-                reply = brain.reply(store.recent_messages(24), store.list_memories())
-            except BrainError as exc:
-                self.send_json(503, {"error": str(exc)})
-                return
-            store.add_message("assistant", reply)
-            self.send_json(200, {"reply": reply})
+                for chunk in brain.stream_reply(store.recent_messages(24), store.list_memories(), reasoning):
+                    answer_parts.append(chunk)
+                    self.send_stream_event({"token": chunk})
+                answer = "".join(answer_parts).strip()
+                if not answer:
+                    raise BrainError("Ollama returned an empty reply.")
+                store.add_message("assistant", answer)
+                self.send_stream_event({"done": True})
+            except (BrainError, BrokenPipeError, ConnectionResetError) as exc:
+                if isinstance(exc, BrainError):
+                    self.send_stream_event({"error": str(exc)})
             return
 
         if path == "/api/memories":

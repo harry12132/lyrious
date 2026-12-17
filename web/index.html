@@ -23,7 +23,7 @@
           </div>
           <button class="text-button" id="clear-chat" type="button">Clear chat</button>
         </div>
-        <div class="messages" id="messages" aria-live="polite" aria-relevant="additions">
+        <div class="messages" id="messages" aria-live="polite" aria-relevant="additions text">
           <div class="welcome" id="welcome">
             <p class="welcome-mark">L<span>.</span></p>
             <h2>A place to start.</h2>
@@ -34,6 +34,10 @@
         <form class="composer" id="chat-form">
           <label class="sr-only" for="message-input">Message Lyrious</label>
           <textarea id="message-input" rows="1" maxlength="8000" placeholder="Write a message…" required></textarea>
+          <label class="reasoning-toggle" for="reasoning-toggle" title="Use Qwen3's slower deliberate reasoning for this message">
+            <input id="reasoning-toggle" type="checkbox">
+            <span>Deeper reasoning</span>
+          </label>
           <button class="send-button" id="send-button" type="submit" aria-label="Send message">Send <span aria-hidden="true">↗</span></button>
         </form>
         <p class="footnote">Local prototype · Messages stay in your local database</p>
