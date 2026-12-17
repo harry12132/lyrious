@@ -52,14 +52,12 @@ class OllamaBrain:
         if memory_text:
             system += "\n\nUser-approved saved memories:\n" + memory_text
         prepared = [{"role": item["role"], "content": item["content"]} for item in messages]
-        if prepared and prepared[-1]["role"] == "user":
-            directive = "/think" if reasoning else "/no_think"
-            prepared[-1]["content"] = prepared[-1]["content"].rstrip() + "\n" + directive
         return [{"role": "system", "content": system}, *prepared]
 
     def _payload(self, messages: list[dict], memories: list[dict], reasoning: bool) -> dict:
         return {
             "model": self.model,
+            "think": reasoning,
             "stream": True,
             "messages": self._messages(messages, memories, reasoning),
             "options": {
