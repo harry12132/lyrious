@@ -57,6 +57,41 @@ class OllamaBrainTests(unittest.TestCase):
         self.assertTrue(payload["think"])
         self.assertEqual(payload["messages"][-1]["content"], "Work this out")
 
+    def test_context_uses_latest_user_message_and_discards_leaked_assistant_turn(self):
+        messages = [
+            {"role": "user", "content": "Tell me the story of Bitcoin"},
+            {"role": "assistant", "content": "Bitcoin is a digital currency."},
+            {"role": "user", "content": "What?"},
+            {
+                "role": "assistant",
+                "content": "Okay, the user just asked what, so I should respond to that.",
+            },
+            {"role": "user", "content": "Who founded ETH?"},
+        ]
+        prepared = self.brain._messages(messages, [], False)
+        self.assertEqual(
+            prepared[1:],
+            [
+                {"role": "user", "content": "Tell me the story of Bitcoin"},
+                {"role": "assistant", "content": "Bitcoin is a digital currency."},
+                {"role": "user", "content": "What?"},
+                {"role": "user", "content": "Who founded ETH?"},
+            ],
+        )
+        self.assertIn("Answer the user's latest message directly", prepared[0]["content"])
+        self.assertIn("Do not output analysis", prepared[0]["content"])
+
+    def test_context_is_bounded_to_recent_turns(self):
+        messages = []
+        for index in range(20):
+            messages.extend([
+                {"role": "user", "content": f"Question {index}"},
+                {"role": "assistant", "content": f"Answer {index}"},
+            ])
+        prepared = self.brain._messages(messages, [], False)
+        self.assertEqual(len(prepared) - 1, 12)
+        self.assertEqual(prepared[-1], {"role": "user", "content": "Question 19"})
+
 
 if __name__ == "__main__":
     unittest.main()
