@@ -37,13 +37,14 @@ async function loadStatus() {
   try {
     const status = await request("/api/status");
     document.querySelector("#model-name").textContent = status.model;
-    const result = await fetch("http://127.0.0.1:11434/api/tags");
-    if (!result.ok) throw new Error("Ollama unavailable");
+    if (!status.ollama_reachable) throw new Error("Ollama unavailable");
     dot.className = "connection-dot online";
-    label.textContent = "Local model service reachable";
+    label.textContent = status.model_available
+      ? "Local model ready"
+      : "Ollama running · model not installed";
   } catch {
     dot.className = "connection-dot offline";
-    label.textContent = "Ollama connection not verified";
+    label.textContent = "Ollama not reachable";
   }
 }
 
