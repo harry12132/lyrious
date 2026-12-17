@@ -19,10 +19,19 @@ class BrainError(RuntimeError):
 
 
 class OllamaBrain:
-    def __init__(self, endpoint: str, model: str, timeout: int = 120):
+    def __init__(
+        self,
+        endpoint: str,
+        model: str,
+        timeout: int = 120,
+        max_response_tokens: int = 256,
+        context_tokens: int = 4096,
+    ):
         self.endpoint = endpoint
         self.model = model
         self.timeout = timeout
+        self.max_response_tokens = max_response_tokens
+        self.context_tokens = context_tokens
 
     def status(self) -> tuple[bool, bool]:
         parts = urlsplit(self.endpoint)
@@ -37,26 +46,53 @@ class OllamaBrain:
         except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError, UnicodeDecodeError):
             return False, False
 
-    def reply(self, messages: list[dict], memories: list[dict]) -> str:
+    def _messages(self, messages: list[dict], memories: list[dict], reasoning: bool) -> list[dict]:
         memory_text = "\n".join(f"- {item['content']}" for item in memories)
         system = SYSTEM_PROMPT
         if memory_text:
             system += "\n\nUser-approved saved memories:\n" + memory_text
-        payload = {
+        prepared = [{"role": item["role"], "content": item["content"]} for item in messages]
+        if prepared and prepared[-1]["role"] == "user":
+            directive = "/think" if reasoning else "/no_think"
+            prepared[-1]["content"] = prepared[-1]["content"].rstrip() + "\n" + directive
+        return [{"role": "system", "content": system}, *prepared]
+
+    def _payload(self, messages: list[dict], memories: list[dict], reasoning: bool) -> dict:
+        return {
             "model": self.model,
-            "stream": False,
-            "messages": [{"role": "system", "content": system}, *messages],
-            "options": {"temperature": 0.7},
+            "stream": True,
+            "messages": self._messages(messages, memories, reasoning),
+            "options": {
+                "temperature": 0.7,
+                "num_predict": self.max_response_tokens,
+                "num_ctx": self.context_tokens,
+            },
         }
+
+    def stream_reply(self, messages: list[dict], memories: list[dict], reasoning: bool = False):
+        payload = self._payload(messages, memories, reasoning)
         request = Request(
             self.endpoint,
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json", "Accept": "application/x-ndjson"},
             method="POST",
         )
         try:
             with urlopen(request, timeout=self.timeout) as response:
-                data = json.loads(response.read().decode("utf-8"))
+                for raw_line in response:
+                    if not raw_line.strip():
+                        continue
+                    try:
+                        event = json.loads(raw_line.decode("utf-8"))
+                    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+                        raise BrainError("Ollama returned an invalid streaming response.") from exc
+                    if event.get("error"):
+                        raise BrainError(str(event["error"]))
+                    content = event.get("message", {}).get("content", "")
+                    if content:
+                        yield content
+                    if event.get("done"):
+                        return
         except HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:500]
             raise BrainError(f"Ollama returned HTTP {exc.code}: {detail}") from exc
@@ -66,11 +102,6 @@ class OllamaBrain:
             ) from exc
         except TimeoutError as exc:
             raise BrainError("Ollama took too long to respond. Try again.") from exc
-        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-            raise BrainError("Ollama returned an invalid response.") from exc
 
-        message = data.get("message", {})
-        content = message.get("content", "")
-        if not isinstance(content, str) or not content.strip():
-            raise BrainError("Ollama returned an empty reply.")
-        return content.strip()
+    def reply(self, messages: list[dict], memories: list[dict], reasoning: bool = False) -> str:
+        return "".join(self.stream_reply(messages, memories, reasoning)).strip()
