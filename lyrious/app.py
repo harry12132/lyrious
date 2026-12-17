@@ -41,10 +41,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/api/status":
+            reachable, model_available = brain.status()
             self.send_json(200, {
                 "app": "Lyrious",
                 "model": config.MODEL,
-                "ollama_endpoint": config.OLLAMA_URL,
+                "ollama_reachable": reachable,
+                "model_available": model_available,
                 "data_dir": str(config.DATA_DIR),
             })
             return
